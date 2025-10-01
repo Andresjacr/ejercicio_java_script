@@ -1,20 +1,22 @@
-import {postContacts,patchContacts,deleteContacts} from '../../../Apis/contact/contactApi.js';
-import ContactModel from '../../../Models/contactModel.js';
+import { postContacts, patchContacts, deleteContacts } from "../../../Apis/contact/contactApi.js"
+import ContactModel from "../../../Models/contactModel.js"
+
 export class RegContacto extends HTMLElement {
   constructor() {
-    super();
-    this.render();
-    this.saveData();
-    this.enabledBtns();
-    this.eventoEditar();
-    this.eventoEliminar();
-    this.disableFrm(true);
+    super()
+    this.render()
+    this.saveData()
+    this.enabledBtns()
+    this.eventoEditar()
+    this.eventoEliminar()
+    this.disableFrm(true)
+    this.listenForContactSelection()
   }
 
   render() {
     this.innerHTML = /* html */ `
       <style rel="stylesheet">
-        @import "./App/Components/contacto/contactoStyle.css";
+        @import "./App/Components/contacto/contactoStyle.css">
       </style>
         <div class="card mt-3">
             <div class="card-header">
@@ -60,146 +62,205 @@ export class RegContacto extends HTMLElement {
                 </form>
             </div>
         </div>
-      `;
-      this.querySelector("#btnNuevo").addEventListener("click",(e) =>{
-        this.ctrlBtn(e.target.dataset.ed);
-        this.resetIdView();
-        this.disableFrm(false);
+      `
+    this.querySelector("#btnNuevo").addEventListener("click", (e) => {
+      this.ctrlBtn(e.target.dataset.ed)
+      this.resetIdView()
+      this.disableFrm(false)
+    })
+    this.querySelector("#btnCancelar").addEventListener("click", (e) => {
+      this.ctrlBtn(e.target.dataset.ed)
+      this.resetIdView()
+      this.disableFrm(true)
+    })
+  }
+
+  listenForContactSelection() {
+    document.addEventListener("contactSelected", (e) => {
+      const contact = e.detail
+      this.loadContactToForm(contact)
+    })
+  }
+
+  loadContactToForm(contact) {
+    const frmRegistro = document.querySelector("#frmDataContacto")
+
+    // Enable form and buttons for editing
+    this.disableFrm(false)
+    this.viewData(contact.id)
+
+    // Populate form fields
+    frmRegistro.elements["nombreContacto"].value = contact.nombreContacto || ""
+    frmRegistro.elements["apellidoContacto"].value = contact.apellidoContacto || ""
+    frmRegistro.elements["nroCelular"].value = contact.nroCelular || ""
+    frmRegistro.elements["emailContacto"].value = contact.emailContacto || ""
+    frmRegistro.elements["nroResidencia"].value = contact.nroResidencia || ""
+
+    // Enable edit and delete buttons
+    document.querySelector("#btnNuevo").classList.add("disabled")
+    document.querySelector("#btnGuardar").classList.add("disabled")
+    document.querySelector("#btnEditar").classList.remove("disabled")
+    document.querySelector("#btnEliminar").classList.remove("disabled")
+    document.querySelector("#btnCancelar").classList.remove("disabled")
+  }
+
+  resetIdView = () => {
+    const idView = document.querySelector("#idView")
+    idView.innerHTML = ""
+  }
+
+  eventoEditar = () => {
+    document.querySelector("#btnEditar").addEventListener("click", (e) => {
+      this.editData()
+      e.stopImmediatePropagation()
+      e.preventDefault()
+    })
+  }
+
+  eventoEliminar = () => {
+    document.querySelector("#btnEliminar").addEventListener("click", (e) => {
+      this.delData(e)
+      e.stopImmediatePropagation()
+      e.preventDefault()
+    })
+  }
+
+  ctrlBtn = (e) => {
+    const data = JSON.parse(e)
+    data[0].forEach((boton) => {
+      const btnActual = document.querySelector(boton)
+      btnActual.classList.remove("disabled")
+    })
+    data[1].forEach((boton) => {
+      const btnActual = document.querySelector(boton)
+      btnActual.classList.add("disabled")
+    })
+  }
+
+  enabledBtns = () => {
+    document.querySelectorAll(".btn").forEach((val, id) => {
+      this.ctrlBtn(val.dataset.ed)
+    })
+  }
+
+  editData = () => {
+    const frmRegistro = document.querySelector("#frmDataContacto")
+    const datos = Object.fromEntries(new FormData(frmRegistro).entries())
+    const idView = document.querySelector("#idView")
+    const id = idView.textContent
+
+    patchContacts(datos, id)
+      .then((response) => {
+        if (response.ok) {
+          return response.json()
+        } else {
+          throw new Error(`Error en la solicitud PUT: ${response.status} - ${response.statusText}`)
+        }
       })
-      this.querySelector("#btnCancelar").addEventListener("click",(e) =>{
-        this.ctrlBtn(e.target.dataset.ed);
-        this.resetIdView();
-        this.disableFrm(true);
+      .then((responseData) => {
+        this.refreshContactList()
+        this.resetIdView()
+        this.disableFrm(true)
+        document.querySelector("#btnNuevo").classList.remove("disabled")
+        alert("Contacto actualizado exitosamente")
+      })
+      .catch((error) => {
+        console.error("Error en la solicitud PUT:", error.message)
+        alert("Error al actualizar el contacto")
       })
   }
-resetIdView =() =>{
-    const idView = document.querySelector('#idView');
-    idView.innerHTML = '';   
-}
-eventoEditar =() =>{
-    document.querySelector('#btnEditar').addEventListener("click",(e) =>{
-        this.editData();
-        e.stopImmediatePropagation();
-        e.preventDefault();        
-    });
-}
-eventoEliminar =() =>{
-    document.querySelector('#btnEliminar').addEventListener("click",(e) =>{
-        this.delData();
-        e.stopImmediatePropagation();
-        e.preventDefault();        
-    });
-}
-ctrlBtn = (e) =>{
-    let data = JSON.parse(e);
-    data[0].forEach(boton => {
-        let btnActual = document.querySelector(boton);
-        btnActual.classList.remove('disabled');
-    });
-    data[1].forEach(boton => {
-        let btnActual = document.querySelector(boton);
-        btnActual.classList.add('disabled');
-    });
-}
-enabledBtns =() =>{
-    document.querySelectorAll(".btn").forEach((val, id) => {
-        this.ctrlBtn(val.dataset.ed);
-    })
-}
-editData = () =>{
-    const frmRegistro = document.querySelector('#frmDataContacto');
-    const datos = Object.fromEntries(new FormData(frmRegistro).entries());
-    const idView = document.querySelector('#idView');
-    let id = idView.textContent;
-    patchContacts(datos,id)
-    .then(response => {
-        // Verificar si la solicitud fue exitosa (código de respuesta en el rango 200)
-        if (response.ok) {
-            return response.json(); // Devolver la respuesta como JSON
-        } else {
-            // Si la respuesta no fue exitosa, lanzar una excepción
-            throw new Error(`Error en la solicitud POST: ${response.status} - ${response.statusText}`);
-        }
-    })
-    .then(responseData => {
-        // Hacer algo con la respuesta exitosa si es necesario
-    })
-    .catch(error => {
-        console.error('Error en la solicitud POST:', error.message);
-        // Puedes manejar el error de otra manera si es necesario
-    });
-    
-}
-delData = () =>{
-    const idView = document.querySelector('#idView');
-    let id = idView.textContent;
+
+  delData = (e) => {
+    const idView = document.querySelector("#idView")
+    const id = idView.textContent
+
+    if (!id) {
+      alert("No hay contacto seleccionado para eliminar")
+      return
+    }
+
+    if (!confirm("¿Está seguro de eliminar este contacto?")) {
+      return
+    }
+
     deleteContacts(id)
-    .then(response => {
-        // Verificar si la solicitud fue exitosa (código de respuesta en el rango 200)
+      .then((response) => {
         if (response.ok) {
-            return response.json(); // Devolver la respuesta como JSON
+          return response.json()
         } else {
-            // Si la respuesta no fue exitosa, lanzar una excepción
-            throw new Error(`Error en la solicitud POST: ${response.status} - ${response.statusText}`);
+          throw new Error(`Error en la solicitud DELETE: ${response.status} - ${response.statusText}`)
         }
-    })
-    .then(responseData => {
-        this.resetIdView();
-        this.disableFrm(true);
-        this.ctrlBtn(e.target.dataset.ed);
-        // Hacer algo con la respuesta exitosa si es necesario
-    })
-    .catch(error => {
-        console.error('Error en la solicitud POST:', error.message);
-        // Puedes manejar el error de otra manera si es necesario
-    });   
-}
-saveData = () =>{
-        const frmRegistro = document.querySelector('#frmDataContacto');
-        document.querySelector('#btnGuardar').addEventListener("click",(e) =>{
-            const datos = Object.fromEntries(new FormData(frmRegistro).entries());
-            postContacts(datos)
-            .then(response => {
-                // Verificar si la solicitud fue exitosa (código de respuesta en el rango 200)
-                if (response.ok) {
-                    return response.json(); // Devolver la respuesta como JSON
-                } else {
-                    // Si la respuesta no fue exitosa, lanzar una excepción
-                    throw new Error(`Error en la solicitud POST: ${response.status} - ${response.statusText}`);
-                }
-            })
-            .then(responseData => {
-                // Hacer algo con la respuesta exitosa si es necesario
-                this.viewData(responseData.id);
-            })
-            .catch(error => {
-                console.error('Error en la solicitud POST:', error.message);
-                // Puedes manejar el error de otra manera si es necesario
-            });
-            this.ctrlBtn(e.target.dataset.ed);
-            e.stopImmediatePropagation();
-            e.preventDefault();
+      })
+      .then((responseData) => {
+        this.resetIdView()
+        this.disableFrm(true)
+        this.ctrlBtn(e.target.dataset.ed)
+        this.refreshContactList()
+        alert("Contacto eliminado exitosamente")
+      })
+      .catch((error) => {
+        console.error("Error en la solicitud DELETE:", error.message)
+        alert("Error al eliminar el contacto")
+      })
+  }
+
+  saveData = () => {
+    const frmRegistro = document.querySelector("#frmDataContacto")
+    document.querySelector("#btnGuardar").addEventListener("click", (e) => {
+      const datos = Object.fromEntries(new FormData(frmRegistro).entries())
+
+      postContacts(datos)
+        .then((response) => {
+          if (response.ok) {
+            return response.json()
+          } else {
+            throw new Error(`Error en la solicitud POST: ${response.status} - ${response.statusText}`)
+          }
         })
-}
-viewData = (id)=>{
-    const idView = document.querySelector('#idView');
-    idView.innerHTML = id;
-}
-disableFrm = (estado) =>{
-    let frm={
-        nombreContacto: '', 
-        apellidoContacto: '', 
-        nroCelular: '', 
-        emailContacto: '', 
-        nroResidencia: ''
-    }
-        const frmRegistro = document.querySelector('#frmDataContacto');
-        let myFrm = new FormData();
-        Object.entries(ContactModel).forEach(([key, value]) => myFrm.append(key, value));
-        myFrm.forEach((value, key) => {
-             frmRegistro.elements[key].value= value;
-             frmRegistro.elements[key].disabled = estado;
+        .then((responseData) => {
+          this.viewData(responseData.id)
+          this.refreshContactList()
+          alert("Contacto guardado exitosamente")
         })
+        .catch((error) => {
+          console.error("Error en la solicitud POST:", error.message)
+          alert("Error al guardar el contacto")
+        })
+
+      this.ctrlBtn(e.target.dataset.ed)
+      e.stopImmediatePropagation()
+      e.preventDefault()
+    })
+  }
+
+  refreshContactList() {
+    const lstContacto = document.querySelector("lst-contacto")
+    if (lstContacto) {
+      lstContacto.loadContacts()
     }
+  }
+
+  viewData = (id) => {
+    const idView = document.querySelector("#idView")
+    idView.innerHTML = id
+  }
+
+  disableFrm = (estado) => {
+    const frm = {
+      nombreContacto: "",
+      apellidoContacto: "",
+      nroCelular: "",
+      emailContacto: "",
+      nroResidencia: "",
+    }
+    const frmRegistro = document.querySelector("#frmDataContacto")
+    const myFrm = new FormData()
+    Object.entries(ContactModel).forEach(([key, value]) => myFrm.append(key, value))
+    myFrm.forEach((value, key) => {
+      frmRegistro.elements[key].value = value
+      frmRegistro.elements[key].disabled = estado
+    })
+  }
 }
-customElements.define("reg-contacto", RegContacto);
+
+customElements.define("reg-contacto", RegContacto)
